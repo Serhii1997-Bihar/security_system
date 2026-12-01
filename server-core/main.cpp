@@ -1,5 +1,6 @@
 ﻿#include "models/security.hpp"
 #include "security/auth_filter.hpp"
+#include "security/websocket.hpp"
 #include <drogon/drogon.h>
 #include <mutex>
 
@@ -7,9 +8,9 @@ using drogon::AdviceCallback;
 using drogon::HttpRequestPtr;
 using drogon::HttpResponse;
 
-static SecurityState g_state{SecurityState::Disarmed};
-static LockState lock_state{LockState::Closed};
-static std::mutex g_state_mutex{};
+SecurityState g_state{SecurityState::Disarmed};
+std::atomic<LockState> lock_state{LockState::Closed};
+std::mutex g_state_mutex{};
 
 int main() {
     drogon::app().registerHandler(
@@ -33,10 +34,14 @@ int main() {
     drogon::app().registerHandler(
         "/api/v1/security/put_on",
         [](const HttpRequestPtr& request, AdviceCallback&& callback) {
+            Json::Value broadcastUpdate;
             {
                 std::lock_guard lock(g_state_mutex);
                 g_state = SecurityState::Armed;
+                broadcastUpdate["security_status"] = "on";
             }
+            broadcastUpdate["lock_status"] = (lock_state.load() == LockState::Opened) ? "opened" : "closed";
+            WebSocket::broadcast(broadcastUpdate.toStyledString());
 
             Json::Value response;
             response["message"] = "Security system armed";
@@ -50,10 +55,14 @@ int main() {
     drogon::app().registerHandler(
         "/api/v1/security/put_off",
         [](const HttpRequestPtr& request, AdviceCallback&& callback) {
+            Json::Value broadcastUpdate;
             {
                 std::lock_guard lock(g_state_mutex);
                 g_state = SecurityState::Disarmed;
+                broadcastUpdate["security_status"] = "off";
             }
+            broadcastUpdate["lock_status"] = (lock_state.load() == LockState::Opened) ? "opened" : "closed";
+            WebSocket::broadcast(broadcastUpdate.toStyledString());
 
             Json::Value response;
             response["message"] = "Security system disarmed";
@@ -81,9 +90,9 @@ int main() {
         [](const HttpRequestPtr& request, AdviceCallback&& callback) {
             Json::Value response;
 
-            switch (lock_state) {
+            switch (lock_state.load()) {
                 case LockState::Opened: response["status"] = "opened"; break;
-                case LockState::Closed:    response["status"] = "closed"; break;
+                case LockState::Closed: response["status"] = "closed"; break;
             }
 
             callback(HttpResponse::newHttpJsonResponse(response));

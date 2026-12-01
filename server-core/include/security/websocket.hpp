@@ -11,7 +11,7 @@ extern SecurityState g_state;
 extern std::atomic<LockState> lock_state;
 extern std::mutex g_state_mutex;
 
-class SecurityWebSocket : public drogon::WebSocketController<SecurityWebSocket>
+class WebSocket : public drogon::WebSocketController<WebSocket>
 {
 public:
     void handleNewMessage(const drogon::WebSocketConnectionPtr& wsConnPtr,

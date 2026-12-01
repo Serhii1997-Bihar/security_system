@@ -1,8 +1,7 @@
+#pragma once
 
-#ifndef SERVER_CORE_SECURITY_HPP
-#define SERVER_CORE_SECURITY_HPP
-
-#endif //SERVER_CORE_SECURITY_HPP
+#include <mutex>
+#include <atomic>
 
 enum class SecurityState {
     Disarmed,
@@ -10,6 +9,10 @@ enum class SecurityState {
 };
 
 enum class LockState {
-    Opened,
-    Closed
+    Closed,
+    Opened
 };
+
+extern SecurityState g_state;
+extern std::atomic<LockState> lock_state;
+extern std::mutex g_state_mutex;
